@@ -105,10 +105,11 @@ Add or update a test with every behavior change. Assert status, headers and body
 
 ## Frameworks
 
-The template is framework-agnostic. If the user wants Hono (or another router), follow the
-"Using a framework (Hono)" section of `README.md`: install it, type the app with
-`{ Bindings: CloudflareBindings }`, `export default app`, and use `app.request(path, init, env)` in
-unit tests.
+The template is framework-agnostic. If the user wants a router, follow "Using a framework" in `README.md`: it has
+setups for Hono (default choice), h3 v2, itty-router and Elysia (experimental), plus the matching unit-test call for each.
+
+- Type bindings with the generated `CloudflareBindings`; where the handler does not receive `env`, import it from `cloudflare:workers`.
+- Elysia: keep `aot: false` and the `{ fetch }` wrapper. `.compile()` breaks the Vitest setup with an `EvalError`.
 
 ## Don't
 
