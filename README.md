@@ -2,15 +2,17 @@
 
 A production-minded, framework-agnostic starter template for [Cloudflare Workers](https://developers.cloudflare.com/workers/):
 TypeScript, Vitest running inside `workerd`, the [oxc](https://oxc.rs) toolchain (oxlint with type-aware rules + oxfmt) and
-CI — wired up and green from the first clone.
+CI — wired up and green from the first clone. Bring your own router: tested setups for
+[Hono, h3, itty-router and Elysia](#using-a-framework) are below.
 
 ## Use this template
 
 Click **Use this template** on GitHub, or:
 
 ```sh
-npx degit marr-cloud/cloudflare-workers-template my-worker
+pnpm dlx degit marr-cloud/cloudflare-workers-template my-worker
 cd my-worker
+git init
 pnpm install
 ```
 
@@ -82,10 +84,21 @@ over calling the Cloudflare REST API from inside a Worker.
 produces thousands of lines of spurious diff on the next regeneration. CI runs `pnpm cf-typegen:check`,
 so forgetting to regenerate fails the build instead of shipping wrong types.
 
-## Using a framework (Hono)
+## Using a framework
 
-The template ships with a plain `fetch` handler so it stays framework-agnostic. To use
-[Hono](https://hono.dev) instead:
+The template ships with a plain `fetch` handler, so any router that speaks web-standard `Request`/`Response`
+fits: replace `src/index.ts` and keep everything else (bindings, types, tests, CI).
+
+| Framework                                     | Pick it when                                                           | Bundle (gzip) |
+| --------------------------------------------- | ---------------------------------------------------------------------- | ------------- |
+| [Hono](#hono) — **default choice**            | You want middleware, validation and first-class Workers support        | ~12 KiB       |
+| [h3](#h3)                                     | You like returning plain values, or already use Nitro / Nuxt           | ~16 KiB       |
+| [itty-router](#itty-router)                   | You need a few routes in the smallest possible Worker, no dependencies | ~1.5 KiB      |
+| [Elysia](#elysia-experimental) — experimental | You already use Elysia and want its schema-driven, end-to-end types    | ~168 KiB      |
+
+Sizes come from `wrangler deploy --dry-run` with the examples below (Hono 5.0, h3 2.1, itty-router 5.0, Elysia 1.4).
+
+### Hono
 
 ```sh
 pnpm add hono
@@ -98,16 +111,92 @@ import { Hono } from "hono";
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 
 app.get("/", (c) => c.json({ message: `Hello World from ${c.env.ENVIRONMENT}` }));
+app.get("/users/:id", (c) => c.json({ id: c.req.param("id") }));
 
 export default app;
 ```
 
-`CloudflareBindings` is the same generated interface, so `c.env` stays typed. Tests keep working:
+[Hono on Workers](https://hono.dev/docs/getting-started/cloudflare-workers)
 
-- the integration-style test (`exports.default.fetch(...)`) needs no change;
-- for the unit-style test, call `app.request("/", {}, env)` instead of `worker.fetch(request, env, ctx)`.
+### h3
 
-Other routers and frameworks work the same way: export an object (or app) with a `fetch` handler.
+```sh
+pnpm add h3
+```
+
+```ts
+// src/index.ts
+import { env } from "cloudflare:workers";
+import { H3 } from "h3";
+
+const app = new H3();
+
+app.get("/", () => ({ message: `Hello World from ${env.ENVIRONMENT}` }));
+app.get("/users/:id", (event) => ({ id: event.context.params?.id }));
+
+export default { fetch: (request: Request) => app.fetch(request) };
+```
+
+This is the h3 v2 API; v1 examples (`createApp`, `eventHandler`) do not apply. [h3 docs](https://h3.dev)
+
+### itty-router
+
+```sh
+pnpm add itty-router
+```
+
+```ts
+// src/index.ts
+import { AutoRouter, type IRequest } from "itty-router";
+
+const router = AutoRouter<IRequest, [env: CloudflareBindings, ctx: ExecutionContext]>();
+
+router.get("/", (_request, env) => ({ message: `Hello World from ${env.ENVIRONMENT}` }));
+router.get("/users/:id", ({ params }) => ({ id: params.id }));
+
+export default router;
+```
+
+[itty-router docs](https://itty.dev/itty-router)
+
+### Elysia (experimental)
+
+Elysia itself labels its Workers adapter experimental. pnpm needs its peer dependencies installed explicitly:
+
+```sh
+pnpm add elysia @sinclair/typebox openapi-types
+```
+
+```ts
+// src/index.ts
+import { env } from "cloudflare:workers";
+import { Elysia } from "elysia";
+import { CloudflareAdapter } from "elysia/adapter/cloudflare-worker";
+
+const app = new Elysia({ adapter: CloudflareAdapter, aot: false })
+	.get("/", () => ({ message: `Hello World from ${env.ENVIRONMENT}` }))
+	.get("/users/:id", ({ params }) => ({ id: params.id }));
+
+export default { fetch: (request: Request) => app.fetch(request) };
+```
+
+`aot: false` is deliberate. The `.compile()` setup from Elysia's docs runs under `wrangler dev`, but fails in this
+template's Vitest setup with `EvalError: Code generation from strings disallowed`.
+[Elysia on Workers](https://elysiajs.com/integrations/cloudflare-worker) lists the other limitations.
+
+### Bindings and tests
+
+`CloudflareBindings` is the generated interface, so bindings stay typed in every option. Outside a handler that
+receives `env`, import it: `import { env } from "cloudflare:workers"`.
+
+The integration-style test (`exports.default.fetch(...)`) needs no change. In the unit-style test, replace
+`worker.fetch(request, env, ctx)`:
+
+| Framework   | Unit-style call                     | Then remove (unused, fails lint) |
+| ----------- | ----------------------------------- | -------------------------------- |
+| Hono        | `worker.request("/", {}, env, ctx)` | `request` and `IncomingRequest`  |
+| h3, Elysia  | `worker.fetch(request)`             | the `env` import                 |
+| itty-router | `worker.fetch(request, env, ctx)`   | nothing                          |
 
 ## Environment variables and secrets
 
@@ -132,7 +221,7 @@ pnpm deploy
 
 For CI deploys, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the
 `production` environment, then run the **Deploy** workflow. It is `workflow_dispatch`-only by
-default; uncomment the `push` trigger in
+default; add the `push` trigger shown in
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) to deploy on every merge to `main`.
 
 ## Conventions
