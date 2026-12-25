@@ -30,7 +30,7 @@ The same applies to any library you add (Hono, Zod, …): read its current docs 
 | `test/env.d.ts`             | Types `env` from `cloudflare:workers` as `CloudflareBindings`            |
 | `wrangler.jsonc`            | Worker config: bindings, vars, compatibility date/flags, observability   |
 | `worker-configuration.d.ts` | **Generated** by `pnpm cf-typegen`. Never edit, never format             |
-| `.oxlintrc.json`            | Lint config (plugins, categories, type-aware rules)                      |
+| `.oxlintrc.json`            | Lint config (plugins, categories, type-aware rules, type check)          |
 | `.oxfmtrc.jsonc`            | Formatter config and ignore patterns                                     |
 | `vitest.config.mts`         | Vitest + Cloudflare plugin, reads `wrangler.jsonc`                       |
 | `.dev.vars.example`         | Documents local secrets; copy to `.dev.vars` (gitignored)                |
@@ -45,8 +45,7 @@ Use `pnpm` (never npm/yarn). Run local binaries with `pnpm exec <bin>`.
 | `pnpm dev`               | Local dev server (`wrangler dev`, http://localhost:8787) |
 | `pnpm test`              | Run tests once                                           |
 | `pnpm test:watch`        | Tests in watch mode                                      |
-| `pnpm typecheck`         | `tsc` over `src/` and `test/`                            |
-| `pnpm lint` / `lint:fix` | oxlint (type-aware) / with autofix                       |
+| `pnpm lint` / `lint:fix` | oxlint (type-aware + type check) / with autofix          |
 | `pnpm format`            | Format everything with oxfmt                             |
 | `pnpm format:check`      | Check formatting                                         |
 | `pnpm cf-typegen`        | Regenerate `worker-configuration.d.ts`                   |
@@ -57,7 +56,8 @@ Use `pnpm` (never npm/yarn). Run local binaries with `pnpm exec <bin>`.
 ## Quality gates
 
 Before saying a change is done, run `pnpm check` and read the output. It runs, in order:
-`lint` → `format:check` → `cf-typegen:check` → `typecheck` → `test`. CI runs the same steps.
+`lint` → `format:check` → `cf-typegen:check` → `test`. CI runs the same steps.
+`lint` also type-checks `src/` and `test/` (`typeCheck` in `.oxlintrc.json`); there is no separate `tsc` step.
 
 - Lint or format failures: run `pnpm lint:fix` / `pnpm format`, then re-check. Do not disable rules
   to get green; if a rule is genuinely wrong for the case, use a scoped
