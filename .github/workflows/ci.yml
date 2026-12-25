@@ -11,6 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Lint, typecheck and test
@@ -28,6 +31,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Type-aware lint plus full type checking of src/ and test/ (`typeCheck` in .oxlintrc.json).
       - run: pnpm run lint
 
       - run: pnpm run format:check
@@ -35,7 +39,5 @@ jobs:
       # Fails when worker-configuration.d.ts no longer matches wrangler.jsonc
       # or the installed workerd runtime. Fix with `pnpm cf-typegen`.
       - run: pnpm run cf-typegen:check
-
-      - run: pnpm run typecheck
 
       - run: pnpm run test

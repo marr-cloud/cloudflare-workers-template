@@ -6,7 +6,8 @@
 		"suspicious": "error"
 	},
 	"options": {
-		"typeAware": true
+		"typeAware": true,
+		"typeCheck": true
 	},
 	"rules": {
 		"typescript/no-floating-promises": "error",
