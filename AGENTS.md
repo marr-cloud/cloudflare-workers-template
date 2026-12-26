@@ -51,7 +51,7 @@ Use `pnpm` (never npm/yarn). Run local binaries with `pnpm exec <bin>`.
 | `pnpm cf-typegen`        | Regenerate `worker-configuration.d.ts`                   |
 | `pnpm cf-typegen:check`  | Fail if the generated types are stale                    |
 | `pnpm check`             | All gates, same order as CI                              |
-| `pnpm deploy`            | `wrangler deploy` — only when the user asks              |
+| `pnpm run deploy`        | `wrangler deploy` — only when the user asks              |
 
 ## Quality gates
 

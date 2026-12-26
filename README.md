@@ -55,7 +55,7 @@ pnpm check    # lint + types + format + typegen + test
 | `pnpm cf-typegen`       | Regenerate `worker-configuration.d.ts` from bindings                                            |
 | `pnpm cf-typegen:check` | Fail if `worker-configuration.d.ts` is stale (used by CI)                                       |
 | `pnpm check`            | Every gate, in the same order CI runs them                                                      |
-| `pnpm deploy`           | `wrangler deploy`                                                                               |
+| `pnpm run deploy`       | `wrangler deploy`                                                                               |
 
 ## Project structure
 
@@ -216,7 +216,7 @@ pnpm exec wrangler secret put MY_API_KEY
 
 ```sh
 pnpm exec wrangler login
-pnpm deploy
+pnpm run deploy
 ```
 
 For CI deploys, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the
